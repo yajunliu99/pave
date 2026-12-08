@@ -17,7 +17,8 @@
   <a class="sub" href="#r5">5 Re-trace</a>
   <a class="sub" href="#r6">6 Lane use and movements</a>
   <a class="sub" href="#r7">7 Further checks</a>
-  <a class="sub" href="#r8">8 Result</a>
+  <a class="sub" href="#r8">8 Signals and signs</a>
+  <a class="sub" href="#r9">9 Result</a>
   <div class="grp">EDIT: INTERCHANGE REDESIGN</div>
   <a href="#edit">Overview</a>
   <a class="sub" href="#e1">1 Existing network</a>
@@ -41,7 +42,7 @@
   </table>
   <p>The tutorial uses the two examples that ship with the repository:</p>
   <ul>
-    <li><b>Read</b>: the signalised T-junction of Broadway &amp; Ames Street in Cambridge, Massachusetts (network node 95). One run calls the model <b>9</b> times, and every one of those calls is shown below.</li>
+    <li><b>Read</b>: the signalised T-junction of Broadway &amp; Ames Street in Cambridge, Massachusetts (network node 95). Reading the lanes and movements calls the model <b>9</b> times, and the optional signal and sign step <b>8</b> more; every one of those calls is shown below.</li>
     <li><b>Edit</b>: the SR 347 / I-10 interchange in Arizona, rebuilt from a conventional diamond into a diverging diamond (DDI). One model call, plus a deliberately wrong answer that shows the checks and the repair request.</li>
   </ul>
   <div class="note info"><b>These prompts and images are the real ones.</b> The Read calls are the run in <code>read/examples/broadway_ames_2021/run/</code>: for each call, the image and the prompt are the ones the run sent and saved, and the answer is the one it got. The example replays from these answers with no model request, and the replay sends the same prompts and images byte for byte. The Edit prompt was regenerated offline by the code and matches the prompt saved in the repository word for word.</div>
@@ -61,7 +62,7 @@
   <div class="only-single">
   <h3>Files you can take from this page</h3>
   <p>The commands in this tutorial use a <code>tools/</code> folder and the call folders under <code>calls/</code>. Both are built from this page when you click:</p>
-  <p><button class="dl" type="button" data-dl="tools">Download tools.zip</button><button class="dl" type="button" data-dl="calls">Download calls.zip (all 11 calls)</button></p>
+  <p><button class="dl" type="button" data-dl="tools">Download tools.zip</button><button class="dl" type="button" data-dl="calls">Download calls.zip (all 19 calls)</button></p>
   <p>Unzip both into one new folder, for example <code>~/pave_tutorial</code>; that folder is <code>$TUT</code> below. Each call viewer also has a <b>Download this call</b> button that saves just that call as a zip with the same layout.</p>
   </div>
   <p>In the commands below, <code>$TUT</code> is the tutorial folder (the one holding <code>tools/</code> and <code>calls/</code>) and <code>$PAVE</code> is the pave code folder. Set them once for your own locations:</p>
@@ -80,9 +81,9 @@ export PAVE="$HOME/pave"</pre></div>
   <p>Read needs Python 3.12 or newer; Edit needs 3.10 or newer. One virtual environment can hold everything:</p>
   <div class="code"><pre>python3 -m venv ~/.venvs/pave
 source ~/.venvs/pave/bin/activate
-pip install -r "$PAVE/read/requirements.txt"    # Pillow, NumPy, Requests, OpenCV
+pip install -e "$PAVE/read"    # pave_read, with Pillow, NumPy, Requests, OpenCV
 pip install -e "$PAVE/edit"</pre></div>
-  <p>The tutorial's <code>tools/</code> use only the standard library, plus Pillow (already installed for Read) to read image sizes.</p>
+  <p>The tutorial's <code>tools/</code> use only the standard library, plus Pillow (already installed for Read) to read image sizes. The optional signal and sign step (<a href="#r8">step 8</a>) needs more: <code>pip install -e "$PAVE/read[signals]"</code> adds Ultralytics (AGPL-3.0), which brings PyTorch, and it needs the <code>yolo26n.pt</code> checkpoint from <a href="https://docs.ultralytics.com/models/yolo26/" target="_blank" rel="noopener">Ultralytics</a> at <code>~/.cache/pave/weights/yolo26n.pt</code>, or wherever <code>PAVE_YOLO_WEIGHTS</code> points.</p>
   <h3>3. Checks that cost nothing</h3>
   <div class="code"><pre>cd "$PAVE/read" &amp;&amp; python -m unittest discover -s tests
 cd "$PAVE/edit" &amp;&amp; python -m pave_edit      # replays the saved answer and builds the DDI, no network access</pre></div>
@@ -100,8 +101,8 @@ python scripts/pipeline/run_read.py --imagery examples/broadway_ames_2021/imager
   <div class="tablewrap"><table>
     <tr><th>Service</th><th>Setting (in <code>.env</code>)</th><th>Used by</th><th>Notes</th></tr>
     <tr><td>Mapbox Static Images</td><td><code>MAPBOX_TOKEN</code></td><td>Read step 2 satellite image; Edit when fetching imagery for a new site</td><td>Not needed with key-free XYZ tiles, such as the MassGIS 2021 orthophoto in the example.</td></tr>
-    <tr><td>Google Street View Static API</td><td><code>GSV_API_KEY</code></td><td>Read step 2</td><td>Metadata requests are free; image requests are billed. Required to fetch imagery for a new site.</td></tr>
-    <tr class="ed-2"><td>Vision-language model</td><td><code>OPENAI_API_KEY</code>, <code>OPENAI_MODEL</code>, <code>OPENAI_BASE_URL</code></td><td>Read steps 3–7; Edit step 3</td><td>Any OpenAI-compatible Chat Completions API (<a href="#model">below</a>). With no API at all, coding agents can answer (<a href="#subagent">next section</a>).</td></tr>
+    <tr><td>Google Street View Static API</td><td><code>GSV_API_KEY</code></td><td>Read steps 2 and 8</td><td>Metadata requests are free; image requests are billed. Required to fetch imagery for a new site.</td></tr>
+    <tr class="ed-2"><td>Vision-language model</td><td><code>OPENAI_API_KEY</code>, <code>OPENAI_MODEL</code>, <code>OPENAI_BASE_URL</code></td><td>Read steps 3–8; Edit step 3</td><td>Any OpenAI-compatible Chat Completions API (<a href="#model">below</a>). With no API at all, coding agents can answer (<a href="#subagent">next section</a>).</td></tr>
   </table></div>
   <p>All of them go into one file: copy <code>.env.example</code> at the pave root to <code>.env</code> (<code>cp "$PAVE/.env.example" "$PAVE/.env"</code>). Read and Edit both read it; a variable set in the environment takes precedence over the file. <code>.env</code> is in <code>.gitignore</code>. Don't send it to anyone or paste it into a chat.</p>
 
@@ -155,6 +156,7 @@ python -m pave_edit --backend openai --hide-names</pre></div>
   <h3>Know the cost before you start</h3>
   <ul>
     <li>Read makes about 12–20 model calls at a four-arm junction: a trace of each arm, a blind reading and a lane-use call for each approach, and further calls only where a check asks for them. The example, a T-junction, took 9.</li>
+    <li>The optional signal and sign step makes 2 calls per approach, plus repairs and, where needed, a second round. Each close-up is a billed Street View image request, at most 4 per approach and round. The example took 8 calls and 12 image requests.</li>
     <li>Edit makes 1 call per run (plus at most 1 repair if the first answer fails).</li>
     <li><code>--plan-only</code> shows the imagery budget; <code>--max-calls</code> caps a Read run's model calls (40 by default); <code>--cache-only</code> forbids any new request and only replays the cache.</li>
   </ul>
@@ -229,7 +231,7 @@ Report the request ids that were answered and whether the pipeline finished.</pr
   <h2>Read overview: Broadway &amp; Ames Street</h2>
   <p>A signalised T-junction in Kendall Square, Cambridge. Broadway runs east–west with a median near the junction and bicycle lanes in both directions; Ames Street joins from the south. The junction was rebuilt around 2022–2023, so this run reads it from imagery taken before that work: the MassGIS spring 2021 orthophoto (15 cm, leaf-off) and Street View from November 2020. The network is OpenStreetMap as of 1 May 2021, converted to GMNS; the junction is node 95.</p>
   <figure><img data-img="images/read/results/result.jpg" alt="Every traced lane on the satellite image, labelled, with an arrow for each turn"><figcaption>The end result. Each traced strip is outlined and tagged: approach lanes with their turns and number from the driver's left (L left, T through, R right; T1 is a through lane, the leftmost), exit lanes as OUT, bicycle lanes, buffers and parking by name. Each arrow runs from an approach lane to the exit lane its turn reaches: magenta left, white through, yellow right.</figcaption></figure>
-  <h3>8 steps, 9 model calls</h3>
+  <h3>9 steps, 9 model calls, and 8 more in the optional step 8</h3>
   <div class="flow" id="readFlow"></div>
   <div class="tablewrap"><table>
     <tr><th>Step</th><th>Part</th><th>Calls</th><th>What the model looks at</th><th>Output goes to</th></tr>
@@ -240,10 +242,11 @@ Report the request ids that were answered and whether the pipeline finished.</pr
     <tr><td>5 Re-trace</td><td><span class="badge b-V">V</span></td><td>0 (here)</td><td>The trace drawn back on the crop and projected into the street views, with the issues</td><td>A corrected trace</td></tr>
     <tr><td>6 Lane use and movements</td><td><span class="badge b-A">A</span></td><td>3</td><td>The approach lanes outlined, a junction overview with the exit lanes, the street views with the lanes projected</td><td>Each lane's turns; each turn's exit and lane pairs</td></tr>
     <tr><td>7 Further checks</td><td><span class="badge b-V">V</span></td><td>0 (here)</td><td>Detail crops; re-traces to add a lane or find a left-turn lane; lane use asked again</td><td>Lanes added, kept or dropped</td></tr>
-    <tr><td>8 Result</td><td><span class="badge b-E">E</span></td><td>0</td><td>—</td><td><code>lanes.json</code>, <code>movements.json</code>, the result figure</td></tr>
+    <tr><td>8 Signals and signs (optional)</td><td><span class="badge b-A">A</span></td><td>8</td><td>Street views toward the junction with YOLO's proposals and the traced lanes, then close-ups it asked for</td><td><code>signals.json</code>: every signal head and sign, what it applies to, and the image boxes that show it</td></tr>
+    <tr><td>9 Result</td><td><span class="badge b-E">E</span></td><td>0</td><td>—</td><td><code>lanes.json</code>, <code>movements.json</code>, the result figure</td></tr>
   </table></div>
   <div class="note info"><b>Two readings, kept apart.</b> The trace (step 3) and the blind reading (step 4) look at the same approach without seeing each other's answer. Lane use (step 6) sees both, but it can only ask: a lane is added only when a second trace finds it, and dropped only when the blind reading agrees. No lane count from the network and no reference data enter any prompt.</div>
-  <p>The command that runs this junction is under <a href="#model">API setup → The model</a>.</p>
+  <p>The command that runs this junction is under <a href="#model">API setup → The model</a>. Step 8 is optional and runs as a separate script after <code>run_read.py</code>; it reads <code>lanes.json</code> and changes neither it nor <code>movements.json</code>.</p>
 </section>
 
 <section id="r1">
@@ -325,15 +328,50 @@ python scripts/pipeline/acquire_site_imagery.py --node-id 95 \
 </section>
 
 <section id="r8">
-  <div class="step-head"><span class="badge b-E">E</span><h2>8 Result</h2><span class="calls-count">no model calls</span></div>
-  <div class="io"><div><b>INPUT</b>the settled traces and lane-use answers</div><div><b>THE CODE</b>numbers the lanes of every section from the driver's left and resolves each lane pair</div><div><b>OUTPUT</b><code>lanes.json</code>, <code>movements.json</code>, <code>result.jpg</code></div></div>
+  <div class="step-head"><span class="badge b-A">A</span><h2>8 Signals and signs (optional)</h2><span class="calls-count">8 calls; close-ups are billed</span></div>
+  <div class="io"><div><b>INPUT</b>the lanes of steps 3–7 (<code>lanes.json</code>, written by <code>run_read.py</code>), its imagery folder, and a policy for the dates</div><div><b>THE MODEL SEES</b>street views toward the junction with YOLO's proposals and the approach's traced lanes, then the close-ups it asked for</div><div><b>OUTPUT</b><code>signals/signals.json</code>: every signal head and sign of each approach, what it applies to, and the image boxes that show it</div></div>
+  <p>A separate script, run after the lanes are read. It needs the extra packages and the YOLO checkpoint under <a href="#prep">Setup</a>, a Street View key and a model:</p>
+  <div class="code"><pre>cd "$PAVE/read"
+python scripts/pipeline/run_signals.py --imagery runs/imagery_broadway_95 --read runs/read_broadway_95 \
+  --policy configs/signals/cambridge_pre_construction.json</pre></div>
+  <p>The readings go to <code>signals/</code> inside the <code>--read</code> folder (<code>--output</code> puts them elsewhere). <code>--plan-only</code> writes the camera plan without contacting any service. The example's output is in <code>read/examples/broadway_ames_2021/run/signals/</code>, with every Street View response it used, so it replays with <code>--cache-only</code> and no request (the command is in the example's README). The replay takes the YOLO proposals from the example as well, so it needs neither Ultralytics nor the checkpoint.</p>
+
+  <h3>Cameras and YOLO proposals</h3>
+  <p>For each approach the code places three cameras on the link, from upstream to the junction, and takes at each the panorama the Street View metadata service returns, checked for position, carriageway and date. Each view looks along the approach toward the junction, 100° wide. The policy <code>cambridge_pre_construction.json</code> keeps only panoramas from 2019 to 2022: around each camera it asks the metadata service at points 3 m apart to find them, and it names panoramas found in Google Maps' time travel. Metadata requests are free. Here each approach got two views, from October 2019 to November 2020; its third camera landed on the same place or panorama as another, or found only 2026 captures.</p>
+  <p>YOLO then marks traffic lights and stop signs in these views. Its boxes only say where to look: they go into the prompt as proposals, and the prompt says that they can miss things and do not show which lanes a signal governs. Here they found no box at all on NB, and one box is wrong: the "stop sign" in a WB view turned out, in a close-up, to be an orange warning diamond.</p>
+  <div class="gsv" id="yoloGrid"></div>
+
+  <h3>8a Inventory: where to look closer (3 calls)</h3>
+  <div class="io"><div><b>THE MODEL SEES</b>the approach's traced lanes r1, r2 on the satellite image, turned so that travel points up, and its two street views</div><div><b>THE PROMPT ADDS</b>each view's capture date, heading, pitch and position; YOLO's proposals as 0–1 boxes</div><div><b>IT IS ASKED</b>what it sees and cannot read, and up to four boxes to see closer, each with a question</div></div>
+  <p>Signal heads and signs are only a few pixels wide in a 640-pixel view. The model notes what it can and cannot read, picks the clearest front-facing camera, and names up to four boxes with a question each, using YOLO's boxes or its own. The code turns each box into a close-up: the same panorama re-aimed at the box, 15° to 55° wide. Each close-up is a new, billed Street View image request.</p>
+  <p>Here the model asked for 12 close-ups. Six came back. For the other six, all of the two older panoramas (EB October 2020, NB October 2019), the Street View Static API returned HTTP 404, and the reading went on without them. <b>Show the answer's boxes</b> draws the requested boxes, dashed, on the input; below each answer are the close-ups it brought.</p>
+  <div class="viewer" data-step="inventory"></div>
+
+  <h3>8b Reading (3 calls + 2 repairs)</h3>
+  <div class="io"><div><b>THE MODEL SEES</b>the same sheet with the close-ups added</div><div><b>IT IS ASKED</b>for every signal head and sign: kind, literal text, symbol, facing, readability, what it applies to (the approach, lanes r1 r2 …, another approach, pedestrians) and why, and the boxes that show it</div><div><b>THE CODE THEN</b>checks the answer, writes <code>signals.json</code>, and fetches new views where the answer asks for them</div></div>
+  <p>Text is copied literally, with <code>[?]</code> for what cannot be read. A head seen from the back or the side cannot show its symbol. A lamp's colour is what the camera caught at that moment and says nothing about phases or timing. A head or sign is tied to lanes only where the model gives its reason, such as a head hanging over the lane with an arrow matching the lane's marking; otherwise it applies to the approach as a whole, or what it applies to is left unknown.</p>
+  <p><b>The repairs:</b> on EB and WB the first answer gave a head or sign that applies to the whole approach lane candidates as well. The check <code>Non-lane scope must not create lane bindings</code> sent it back with that reason, and the second answer dropped those lanes.</p>
+  <div class="viewer" data-step="final"></div>
+  <p><b>A second round</b> runs where a reading asks for new views of an important object (<code>resampling_requests</code>) and it is still unreadable: the code looks for other panoramas from the date window a little up and down the road from the cameras, and the inventory and reading run again, two rounds at most. Every approach here asked for one, but none found a new view: on WB the positions tried gave only 2026 captures or panoramas already used, and on EB and NB every new position lay too close to an existing camera. So each approach stopped after one round.</p>
+  <div class="tablewrap"><table>
+    <tr><th>Approach</th><th>What the model read</th></tr>
+    <tr><td>EB (Broadway from the west)</td><td>two heads with green through arrows; a head with a red right arrow, tied to r2; NO TURN ON RED; a probable No U-Turn sign</td></tr>
+    <tr><td>WB (Broadway from the east)</td><td>a head with a red left arrow, tied to r1, beside the plaque LEFT TURN SIGNAL; two heads with green through arrows, tied to r2; a keep-right sign; a pedestrian signal</td></tr>
+    <tr><td>NB (Ames Street)</td><td>two heads with green left arrows, tied to r1; a head with a red right arrow, tied to r2; NO TURN ON RED</td></tr>
+  </table></div>
+  <p>In all there are 27 readings: 11 readable, 9 partly readable and 7 unreadable, each marked as such, and 7 tied to lanes. This step is not told the lane uses of step 6, and the arrows it read on the heads agree with them on all three approaches. Like every answer here, the readings are one model's prediction, not reference data.</p>
+</section>
+
+<section id="r9">
+  <div class="step-head"><span class="badge b-E">E</span><h2>9 Result</h2><span class="calls-count">no model calls</span></div>
+  <div class="io"><div><b>INPUT</b>the settled traces and lane-use answers (steps 3–7), and the readings of step 8 if it ran</div><div><b>THE CODE</b>numbers the lanes of every section from the driver's left and resolves each lane pair</div><div><b>OUTPUT</b><code>lanes.json</code>, <code>movements.json</code>, <code>result.jpg</code>; <code>signals/signals.json</code> from step 8</div></div>
   <div class="tablewrap"><table>
     <tr><th>Approach</th><th>Lanes from the driver's left</th><th>Turns and the exit lanes they reach</th></tr>
     <tr><td>EB (Broadway from the west)</td><td>through, right only</td><td>through: lane 1 → exit EB lane 1; right: lane 2 → exit SB lane 1</td></tr>
     <tr><td>WB (Broadway from the east)</td><td>left only, through</td><td>left: lane 1 → exit SB lane 1; through: lane 2 → exit WB lane 1</td></tr>
     <tr><td>NB (Ames Street)</td><td>left only, right only</td><td>left: lane 1 → exit WB lane 1; right: lane 2 → exit EB lane 1</td></tr>
   </table></div>
-  <p><code>lanes.json</code> lists every section (approach at the stop bar, exit) with its traced regions: surface type, width, outline on the satellite image, and for approach lanes the allowed turns with their basis and confidence. <code>movements.json</code> lists each turn of each approach with its exit and lane pairs. <code>traces.json</code>, <code>readings.json</code> and <code>uses.json</code> keep every answer with the checks applied, and <code>summary.json</code> the requests by step.</p>
+  <p><code>lanes.json</code> lists every section (approach at the stop bar, exit) with its traced regions: surface type, width, outline on the satellite image, and for approach lanes the allowed turns with their basis and confidence. <code>movements.json</code> lists each turn of each approach with its exit and lane pairs. <code>traces.json</code>, <code>readings.json</code> and <code>uses.json</code> keep every answer with the checks applied, and <code>summary.json</code> the requests by step. <code>signals/signals.json</code>, from step 8, lists the signal heads and signs of each approach beside them, and changes neither table.</p>
   <figure><img data-img="images/read/results/result.jpg" alt="Every traced lane on the satellite image, labelled, with an arrow for each turn"><figcaption><code>result.jpg</code>: every traced region on the satellite image, labelled, with an arrow for each turn from its approach lane to the exit lane it reaches.</figcaption></figure>
 </section>
 
@@ -383,10 +421,14 @@ python scripts/pipeline/acquire_site_imagery.py --node-id 95 \
       harness/stages.py                the trace, re-trace and lane-use prompts and their checks (steps 3, 5, 6, 7)
       harness/views.py                 the blind reading and its sheet (step 4)
       harness/geometry.py              arm windows, lane widths and the measured issues (steps 1, 3)
+      fusion/control_prompts.py        the inventory and reading prompts (step 8)
+      fusion/controls.py               their checks, and the pose of a close-up (step 8)
+      fusion/yolo.py                   the YOLO proposals (step 8)
       hybrid/inference.py              the cache, and the repair request after a failed check
       vision_client.py                 sends every request to the model; vlm_bridge.py queues it for agents
-    scripts/pipeline/                acquire_site_imagery.py (step 2), run_read.py (steps 3–8), vlm_bridge.py
+    scripts/pipeline/                acquire_site_imagery.py (step 2), run_read.py (steps 3–7, 9), run_signals.py (step 8), vlm_bridge.py
     configs/acquisition/             cambridge_pre_construction.json: the imagery policy (step 2)
+    configs/signals/                 cambridge_pre_construction.json: the date window and panoramas of step 8
     docs/agent_queue.md              how agents answer the queue
     examples/broadway_ames_2021/
       network/                       node.csv, link.csv: the network excerpt (step 1)
@@ -394,7 +436,9 @@ python scripts/pipeline/acquire_site_imagery.py --node-id 95 \
       run/                           the run this tutorial shows:
         sheets/                        every image sent to the model
         vlm/&lt;step&gt;/                    each call's prompt and answer (steps 3–7)
-        lanes.json, movements.json     the result (step 8)
+        lanes.json, movements.json     the result (step 9)
+        signals/                       step 8: approaches/ (the sheets sent), vlm/ (prompts and answers),
+                                       yolo/ (proposals), cache/ (Street View responses), signals.json
   edit/
     pave_edit/proposal.py            the Edit system prompt, prompt and repair prompt (steps 2, 4)
     scenarios/sr347_i10_ddi/
@@ -408,10 +452,11 @@ python scripts/pipeline/acquire_site_imagery.py --node-id 95 \
   <div class="only-folder">
   <div class="code ed-2"><pre>pave_tutorial/
   index.html                  this page
-  assets/data.js              page data: prompts and outputs of the 11 calls
+  assets/data.js              page data: prompts and outputs of the 19 calls
   images/                     reduced images for this page
   calls/
     read/&lt;step&gt;_&lt;place&gt;/      the 9 Read calls, one folder each
+    read/signals/&lt;stage&gt;/     the 8 calls of step 8, the same files
       input.jpg               the original input image
       system.txt  prompt.txt  the system prompt and prompt as sent
       answer.json             the saved answer from the example
@@ -427,7 +472,7 @@ python scripts/pipeline/acquire_site_imagery.py --node-id 95 \
     subagent_queue.py         queue worker commands: status / claim / answer / release
     SUBAGENT_WORKER.md        instructions for agent workers</pre></div>
   </div>
-  <p>Step names: <code>trace_&lt;arm&gt;</code> step 3, <code>read_&lt;approach&gt;</code> step 4, <code>retrace_&lt;arm&gt;</code> step 5, <code>use_&lt;approach&gt;</code> step 6, and the further checks of step 7 (<code>detail_*</code>, <code>addlane_*</code>, <code>keepuse_*</code>, <code>leftlane_*</code> …). Arms: SE = Broadway east (approach WB), SW = Ames Street (approach NB), NW = Broadway west (approach EB).</p>
+  <p>Step names: <code>trace_&lt;arm&gt;</code> step 3, <code>read_&lt;approach&gt;</code> step 4, <code>retrace_&lt;arm&gt;</code> step 5, <code>use_&lt;approach&gt;</code> step 6, and the further checks of step 7 (<code>detail_*</code>, <code>addlane_*</code>, <code>keepuse_*</code>, <code>leftlane_*</code> …). Arms: SE = Broadway east (approach WB), SW = Ames Street (approach NB), NW = Broadway west (approach EB). Step 8 names its calls by the approach's network link and the round: <code>inventory_link_3_r1</code> and <code>final_link_3_r1</code> are approach EB, <code>link_112</code> is WB and <code>link_158</code> is NB; its answers are under <code>signals/vlm/</code>.</p>
   <p>Imagery: satellite © MassGIS (Commonwealth of Massachusetts); street views © Google; Edit satellite © Mapbox © Maxar; network © OpenStreetMap contributors (ODbL). The images are included only to illustrate the method.</p>
 </section>
 </main>
